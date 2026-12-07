@@ -20,9 +20,9 @@ export function AiModelTable({ models, selectedId, onOpenDetail, onToggleActive 
         <TableRow>
           <TableHead className="text-left">모델명</TableHead>
           <TableHead className="w-[160px]">모델 공급자</TableHead>
-          <TableHead className="w-[110px]">활성화</TableHead>
           <TableHead className="w-[130px]">모델 타입</TableHead>
           <TableHead className="w-[150px]">추론 설정값</TableHead>
+          <TableHead className="w-[110px]">활성화</TableHead>
           <TableHead className="w-[160px]">등록일</TableHead>
           <TableHead className="w-[80px]">관리</TableHead>
         </TableRow>
@@ -62,13 +62,13 @@ export function AiModelTable({ models, selectedId, onOpenDetail, onToggleActive 
               </TableCell>
               <TableCell className="truncate">{PROVIDERS[model.provider].name}</TableCell>
               <TableCell>
-                <ActiveBadge active={model.active} />
-              </TableCell>
-              <TableCell>
                 <ModelTypeBadge type={model.type} />
               </TableCell>
               {/* Embedding models and general models without reasoning have no value. */}
               <TableCell>{model.reasoning?.value ?? '-'}</TableCell>
+              <TableCell>
+                <ActiveBadge active={model.active} />
+              </TableCell>
               <TableCell>{model.registeredAt}</TableCell>
               <TableCell>
                 <ManageMenu
