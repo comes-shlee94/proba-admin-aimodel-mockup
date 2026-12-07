@@ -80,7 +80,7 @@ export function ConfirmDialog({
         tabIndex={-1}
         className="absolute inset-0 m-auto flex h-fit w-full max-w-[calc(100%-2rem)] animate-pop-in flex-col overflow-hidden rounded-xl bg-white px-8 pt-8 pb-6 text-center text-sm ring-1 ring-black/10 outline-none sm:max-w-md"
       >
-        <img src="/images/icon/common/warn.png" alt="" className="mx-auto size-12.5 object-contain" />
+        <img src={`${import.meta.env.BASE_URL}images/icon/common/warn.png`} alt="" className="mx-auto size-12.5 object-contain" />
         <h2 id={titleId} className="mt-5 text-[18px] leading-snug font-semibold whitespace-pre-line text-ink">
           {title}
         </h2>

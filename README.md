@@ -2,6 +2,8 @@
 
 TypeScript + React 19 + Tailwind CSS 4(Vite)로 만들었고, 실제 서비스의 디자인 토큰과 컴포넌트 스타일을 그대로 옮겼습니다.
 
+**배포 사이트:** https://comes-shlee94.github.io/proba-admin-aimodel-mockup/ (설치 없이 브라우저에서 바로 볼 수 있습니다)
+
 ## 실행
 
 ```bash
@@ -9,6 +11,27 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # 타입 체크(tsc -b) + 프로덕션 빌드
 ```
+
+## 배포
+
+`main`에 push하면 GitHub Actions(`.github/workflows/deploy.yml`)가 빌드해 GitHub Pages에 올립니다. 진행 상황은 저장소의 **Actions** 탭에서 볼 수 있습니다.
+
+- **`public/` 파일 경로**: 사이트가 `/proba-admin-aimodel-mockup/` 아래에서 열리므로, 코드에서 `public/`의 파일을 쓸 때는 앞에 `import.meta.env.BASE_URL`을 붙입니다.
+  `/images/...`로만 적으면 개발 서버에서는 보여도 배포 사이트에서는 깨집니다. 실제 서비스로 옮길 때는 `/images/...` 그대로 씁니다.
+
+  ```tsx
+  <img alt="PROBA" src={`${import.meta.env.BASE_URL}images/logo/proba-logo.png`} />
+  ```
+
+- **push 전 빌드 확인**: 배포 빌드는 타입 검사(`tsc -b`)를 하므로, `npm run dev`에서 잘 되더라도 `npm run build`가 통과하는지 확인합니다.
+  빌드가 실패하면 배포되지 않고 사이트는 이전 상태로 남습니다.
+- **배포와 같은 경로로 미리 보기**: 아래 두 명령을 실행하고 http://localhost:4173/proba-admin-aimodel-mockup/ 을 엽니다.
+  Git Bash에서는 두 명령 앞에 각각 `MSYS_NO_PATHCONV=1`을 붙입니다.
+
+  ```bash
+  npm run build -- --base=/proba-admin-aimodel-mockup/
+  npm run preview -- --base=/proba-admin-aimodel-mockup/
+  ```
 
 ## 화면 구성과 기능
 

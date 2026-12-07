@@ -141,7 +141,7 @@ export function ManageMenu({ label, items }: ManageMenuProps) {
         }}
         className="cursor-pointer rounded-sm align-middle outline-hidden focus-visible:ring-2 focus-visible:ring-admin/40"
       >
-        <img alt="" className="mx-auto size-5 object-contain" src="/images/icon/admin/setting.png" />
+        <img alt="" className="mx-auto size-5 object-contain" src={`${import.meta.env.BASE_URL}images/icon/admin/setting.png`} />
       </button>
       {rendered &&
         createPortal(
