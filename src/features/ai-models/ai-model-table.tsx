@@ -9,7 +9,7 @@ interface AiModelTableProps {
   models: AiModel[];
   /** Model shown in the detail drawer (its row stays highlighted). */
   selectedId: string | null;
-  onOpenDetail: (id: string, from: 'row' | 'menu') => void;
+  onOpenDetail: (id: string) => void;
   onToggleActive: (model: AiModel) => void;
 }
 
@@ -40,7 +40,7 @@ export function AiModelTable({ models, selectedId, onOpenDetail, onToggleActive 
           // that received the first click (menu, dialog, drawer backdrop) has already closed.
           const open = (event: MouseEvent) => {
             event.stopPropagation();
-            if (event.detail <= 1) onOpenDetail(model.id, 'row');
+            if (event.detail <= 1) onOpenDetail(model.id);
           };
           return (
             <TableRow
@@ -73,9 +73,7 @@ export function AiModelTable({ models, selectedId, onOpenDetail, onToggleActive 
               <TableCell>
                 <ManageMenu
                   label={model.name}
-                  triggerId={model.id}
                   items={[
-                    { key: 'detail', label: '상세 조회', onSelect: () => onOpenDetail(model.id, 'menu') },
                     {
                       key: 'active',
                       label: model.active ? '비활성화' : '활성화',

@@ -12,8 +12,6 @@ interface ManageMenuProps {
   /** Used for the accessible names: "<label> 관리". */
   label: string;
   items: MenuItem[];
-  /** Exposed as data-model-manage so the page can return focus here after a dialog or drawer closes. */
-  triggerId: string;
 }
 
 interface Placement {
@@ -30,7 +28,7 @@ const COLLISION_PADDING = 5; // Base UI default
  * (rounded-lg bg-popover p-1 shadow-md ring-1 ring-edge min-w-28). Like Base UI's menu it opens
  * bottom-end and flips above the gear when there is no room below.
  */
-export function ManageMenu({ label, items, triggerId }: ManageMenuProps) {
+export function ManageMenu({ label, items }: ManageMenuProps) {
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const openedWithKeyboard = useRef(false);
@@ -133,7 +131,6 @@ export function ManageMenu({ label, items, triggerId }: ManageMenuProps) {
       <button
         ref={buttonRef}
         type="button"
-        data-model-manage={triggerId}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

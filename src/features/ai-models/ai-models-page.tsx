@@ -13,8 +13,6 @@ import { useAiModels } from './use-ai-models';
 
 interface DrawerState {
   modelId: string;
-  /** Where it was opened from, to return focus there when it closes. */
-  openedFrom: 'row' | 'menu';
   /** Playing the close animation. */
   closing: boolean;
 }
@@ -40,10 +38,10 @@ export function AiModelsPage() {
   const saving = savingId !== null && savingId === selectedId;
   const dirty = editing && selected?.reasoning != null && edit.draft !== selected.reasoning.value;
 
-  const openDetail = (modelId: string, openedFrom: 'row' | 'menu') => {
+  const openDetail = (modelId: string) => {
     if (drawer) return;
     setEdit(null);
-    setDrawer({ modelId, openedFrom, closing: false });
+    setDrawer({ modelId, closing: false });
   };
 
   /** Starts the close animation; onDrawerExited finishes it. */
@@ -52,13 +50,12 @@ export function AiModelsPage() {
     setDrawer((current) => (current && !current.closing ? { ...current, closing: true } : current));
   };
 
-  /** Element to focus once the drawer is gone (selector of the row name or the gear it came from). */
+  /** Element to focus once the drawer is gone (selector of the model name button in its row). */
   const returnFocusTo = useRef<string | null>(null);
 
   const onDrawerExited = () => {
     if (!drawer) return;
-    const attribute = drawer.openedFrom === 'menu' ? 'data-model-manage' : 'data-model-trigger';
-    returnFocusTo.current = `[${attribute}="${drawer.modelId}"]`;
+    returnFocusTo.current = `[data-model-trigger="${drawer.modelId}"]`;
     setDrawer(null);
   };
 
