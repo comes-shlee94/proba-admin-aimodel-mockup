@@ -1,0 +1,23 @@
+# 의존성·빌드 결과
+node_modules
+dist
+*.tsbuildinfo
+*.local
+
+# 로그·환경 변수 파일
+*.log
+.env
+.env.*
+
+# 편집기·OS가 만드는 파일
+.vscode/
+.idea/
+.DS_Store
+
+# 이클립스/STS 작업공간 (PC 이름·계정·경로 포함)
+.metadata/
+.project
+.settings/
+
+# Claude Code 개인 설정
+.claude/settings.local.json

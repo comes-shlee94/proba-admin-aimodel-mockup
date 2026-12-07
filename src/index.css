@@ -1,0 +1,209 @@
+@import 'tailwindcss';
+
+/*
+ * such as text-ink, bg-canvas, border-edge, bg-admin behave exactly as in the real codebase.
+ */
+@theme {
+  --font-sans: 'Wanted Sans Variable', 'Wanted Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  --color-ink: #333;
+  --color-subtle: #777;
+  --color-navy: #263360;
+  --color-brand: #00c3d0;
+  --color-canvas: #f6f8fa;
+  --color-faint: #aaa;
+  --color-line: #ddd;
+  --color-thead: #eaeef0;
+  --color-row-hover: #f3f3f3;
+  --color-edge: #eae9ed;
+  --color-hairline: #ececec;
+  --color-divider: #e8e8e8;
+  --color-shade: #ccc;
+  --color-mist: #f2f2f2;
+  --color-mist-strong: #e0e0e0;
+  --color-danger: #d04a4a;
+  --color-warning: #ffc335;
+  --color-alert: #e5484d;
+  --color-required: #00c0e8;
+  --color-delete: #ff6868;
+  --color-delete-strong: #cb0e0e;
+  --color-red: #ff383c;
+  --color-red-line: #c93030;
+  --color-red-soft: #ffd7d8;
+  --color-amber: #ff8d28;
+  --color-amber-line: #ffb700;
+  --color-amber-soft: #ffe8d4;
+  --color-blue: #08f;
+  --color-blue-line: #0056a1;
+  --color-blue-soft: #cce7ff;
+  --color-gray: #f1f1f1;
+  --color-gray-line: #a8a8a8;
+  --color-teal-line: #7bc6c8;
+  --color-teal-soft: #eef9f9;
+  --color-teal-ink: #287b7d;
+  --color-violet-line: #a89ce0;
+  --color-violet-soft: #f3f1fc;
+  --color-violet-ink: #6253ae;
+
+  --color-admin: #6155f5;
+  --color-admin-deep: #010147;
+  --color-admin-thead: #ebeaf0;
+  --color-admin-row: #2c3264;
+  --color-admin-from: #000046;
+  --color-admin-to: #785884;
+  --color-abyss-to: #2c5364;
+
+  --radius: 0.625rem;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  /* Same motion as the real Dialog sheet: slide in/out from the right edge and fade, 100 ms. */
+  --animate-drawer-in: drawer-in 0.1s ease;
+  --animate-drawer-out: drawer-out 0.1s ease forwards;
+  --animate-fade-in: fade-in 0.1s ease;
+  --animate-fade-out: fade-out 0.1s ease forwards;
+  --animate-pop-in: pop-in 0.14s ease-out;
+  --animate-toast-in: toast-in 0.18s ease-out;
+
+  @keyframes drawer-in {
+    from {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+  @keyframes drawer-out {
+    from {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  /* Same global rule as the real app: tighter tracking, tabular digits, #ddd default borders. */
+  * {
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    border-color: var(--color-line);
+    outline-color: var(--color-brand);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  .truncate {
+    padding-inline-end: 0.1em;
+  }
+}
+
+@utility bg-admin-gradient {
+  background-image: linear-gradient(180deg, var(--color-admin-from) 0%, var(--color-admin-to) 100%);
+}
+
+/* Left navigation: active item indicator bar (admin console uses the admin color). */
+@utility lnb-active {
+  position: relative;
+  z-index: 1;
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -16px;
+    display: block;
+    width: 3px;
+    height: 100%;
+    background: var(--color-admin);
+  }
+}
+
+@utility scrollbar-brand {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-admin) transparent;
+  &::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: var(--color-admin);
+  }
+}
+
+/* Focus rings are box-shadows, which Windows High Contrast removes: show a system outline there. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
