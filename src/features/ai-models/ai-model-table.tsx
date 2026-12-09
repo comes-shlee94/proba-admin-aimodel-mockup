@@ -3,7 +3,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import type { AiModel } from '../../types/ai-model';
 import { ManageMenu } from './manage-menu';
 import { ActiveBadge, ModelTypeBadge } from './model-badges';
-import { PROVIDERS } from './providers';
 
 interface AiModelTableProps {
   models: AiModel[];
@@ -19,9 +18,9 @@ export function AiModelTable({ models, selectedId, onOpenDetail, onToggleActive 
       <TableHeader>
         <TableRow>
           <TableHead className="text-left">모델명</TableHead>
-          <TableHead className="w-[160px]">모델 공급자</TableHead>
+          <TableHead className="w-[160px]">공급사</TableHead>
           <TableHead className="w-[130px]">모델 타입</TableHead>
-          <TableHead className="w-[150px]">추론 설정값</TableHead>
+          <TableHead className="w-[150px]">추론 강도값</TableHead>
           <TableHead className="w-[110px]">활성화</TableHead>
           <TableHead className="w-[160px]">등록일</TableHead>
           <TableHead className="w-[80px]">관리</TableHead>
@@ -60,11 +59,11 @@ export function AiModelTable({ models, selectedId, onOpenDetail, onToggleActive 
                   {model.name}
                 </button>
               </TableCell>
-              <TableCell className="truncate">{PROVIDERS[model.provider].name}</TableCell>
+              <TableCell className="truncate">{model.provider}</TableCell>
               <TableCell>
                 <ModelTypeBadge type={model.type} />
               </TableCell>
-              {/* Embedding models and general models without reasoning have no value. */}
+              {/* Embedding models and Chat models without reasoning have no value. */}
               <TableCell>{model.reasoning?.value ?? '-'}</TableCell>
               <TableCell>
                 <ActiveBadge active={model.active} />

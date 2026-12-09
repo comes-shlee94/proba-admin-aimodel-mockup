@@ -1,10 +1,10 @@
 import { Badge } from '../../components/ui/badge';
 import type { ModelType } from '../../types/ai-model';
-import { MODEL_TYPE_LABEL } from './providers';
+import { MODEL_TYPE_LABEL } from './model-types';
 
 export function ModelTypeBadge({ type }: { type: ModelType }) {
   return (
-    <Badge variant={type === 'GENERAL' ? 'violet' : 'teal'} size="cs">
+    <Badge variant={type === 'CHAT' ? 'violet' : 'teal'} size="cs">
       {MODEL_TYPE_LABEL[type]}
     </Badge>
   );

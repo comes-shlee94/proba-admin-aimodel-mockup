@@ -9,20 +9,26 @@ import { cn } from '../../lib/cn';
 import { formatPrice, formatTokens } from '../../lib/format';
 import { trapTab, useInertOutside } from '../../lib/modal-layer';
 import type { AiModel, ReasoningSetting } from '../../types/ai-model';
+import type { DraftErrors, DraftField, ModelDraft } from './model-draft';
+import { ModelFormFields, ReasoningFields } from './model-form';
 import { ActiveBadge, ModelTypeBadge } from './model-badges';
-import { PROVIDERS, describeLevel } from './providers';
-import { ReasoningEditor } from './reasoning-editor';
 
 interface AiModelDrawerProps {
   model: AiModel;
   /** Playing the close animation; the page unmounts the drawer on onExited. */
   closing: boolean;
   editing: boolean;
-  draft: string | null;
-  dirty: boolean;
+  draft: ModelDraft | null;
+  /** Errors to show in the form. */
+  errors: DraftErrors;
+  /** Every error is shown (after trying to close with an invalid draft). */
+  showAllErrors: boolean;
+  /** Changed and valid: 저장 is enabled. */
+  canSave: boolean;
   saving: boolean;
   onStartEdit: () => void;
-  onDraftChange: (value: string) => void;
+  onDraftChange: (draft: ModelDraft) => void;
+  onTouch: (...fields: DraftField[]) => void;
   onCancelEdit: () => void;
   onSave: () => void;
   /** Close request (close button, Escape, click outside). The page decides whether to ask first. */
@@ -31,7 +37,7 @@ interface AiModelDrawerProps {
 }
 
 /**
- * AI 모델 상세 조회 + 추론 설정값 수정, laid out like the 테스트케이스 상세 drawer:
+ * AI 모델 상세 조회 + 수정 (기본 정보와 추론 강도값), laid out like the 테스트케이스 상세 drawer:
  * full-height 600px sheet sliding in from the right over a dimmed backdrop; clicking the backdrop closes it.
  */
 export function AiModelDrawer({
@@ -39,10 +45,13 @@ export function AiModelDrawer({
   closing,
   editing,
   draft,
-  dirty,
+  errors,
+  showAllErrors,
+  canSave,
   saving,
   onStartEdit,
   onDraftChange,
+  onTouch,
   onCancelEdit,
   onSave,
   onClose,
@@ -50,14 +59,13 @@ export function AiModelDrawer({
 }: AiModelDrawerProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const formId = useId();
   const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
   const [bodyScrollable, setBodyScrollable] = useState(false);
-  const provider = PROVIDERS[model.provider];
-  const reasoning = model.reasoning;
 
   // Latest callbacks for listeners registered once.
   const callbacks = useRef({ onClose, onExited });
@@ -72,10 +80,10 @@ export function AiModelDrawer({
     panelRef.current?.focus({ preventScroll: true });
   }, [model.id]);
 
-  // Entering edit mode focuses the checked radio; leaving it returns focus to the 수정 button.
+  // Entering edit mode focuses 모델명; leaving it returns focus to the 수정 button.
   useEffect(() => {
     if (editing && !wasEditing.current) {
-      panelRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+      panelRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     } else if (!editing && wasEditing.current) {
       editButtonRef.current?.focus();
     }
@@ -111,6 +119,8 @@ export function AiModelDrawer({
     const timer = window.setTimeout(() => callbacks.current.onExited(), 250);
     return () => window.clearTimeout(timer);
   }, [closing]);
+
+  const formProps = draft && { draft, errors, layout: 'rows' as const, busy: saving, showAllErrors, onChange: onDraftChange, onTouch };
 
   return createPortal(
     <div ref={layerRef} className="fixed inset-0 z-50" onKeyDown={(event: KeyboardEvent) => trapTab(event, panelRef.current)}>
@@ -162,92 +172,124 @@ export function AiModelDrawer({
           <div
             ref={bodyRef}
             {...(bodyScrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${model.name} 상세 내용` } : {})}
-            className="scrollbar-brand flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6 outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-admin"
+            className="scrollbar-brand flex min-h-0 flex-1 flex-col overflow-y-auto p-6 outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-admin"
           >
-            <section aria-labelledby={`${titleId}-info`}>
-              <h3 id={`${titleId}-info`} className="mb-2 text-sm font-semibold text-ink">
-                기본 정보
-              </h3>
-              <dl className="divide-y divide-hairline rounded-xl border border-edge bg-white px-4">
-                <InfoRow label="모델명">{model.name}</InfoRow>
-                <InfoRow label="모델 공급자">{provider.name}</InfoRow>
-                <InfoRow label="모델 타입">
-                  <ModelTypeBadge type={model.type} />
-                </InfoRow>
-                <InfoRow label="활성화">
-                  <ActiveBadge active={model.active} />
-                </InfoRow>
-                <InfoRow label="Context 길이">{formatTokens(model.contextWindow)}</InfoRow>
-                <InfoRow label="최대 출력 토큰">{formatTokens(model.maxOutputTokens)}</InfoRow>
-                <InfoRow label="단가">
-                  입력 {formatPrice(model.price.input, model.price.currency)}
-                  {model.price.output !== null && <> · 출력 {formatPrice(model.price.output, model.price.currency)}</>}
-                  {' (1M 토큰당)'}
-                </InfoRow>
-                <InfoRow label="등록일">{model.registeredAt}</InfoRow>
-              </dl>
-            </section>
-
-            <section aria-labelledby={`${titleId}-reasoning`} aria-busy={saving || undefined}>
-              <div className="mb-2 flex h-7 items-center justify-between">
-                <h3 id={`${titleId}-reasoning`} className="text-sm font-semibold text-ink">
-                  추론 설정값
-                </h3>
-                {reasoning && !editing && (
-                  <Button ref={editButtonRef} variant="outline" size="sm" onClick={onStartEdit}>
-                    <LuPencil className="size-3.5" />
-                    수정
-                  </Button>
-                )}
-              </div>
-              <div className="rounded-xl border border-edge bg-white p-4">
-                {!reasoning ? (
-                  <Unsupported model={model} />
-                ) : editing && draft !== null ? (
-                  <div className="space-y-3">
-                    <p className="text-sm font-medium text-ink">{provider.reasoningLabel}</p>
-                    <ReasoningEditor model={{ ...model, reasoning }} draft={draft} disabled={saving} onChange={onDraftChange} />
-                    <NoticeBox items={['변경한 추론 설정값은 저장 이후 시작되는 평가 실행부터 적용됩니다.']} />
+            {editing && formProps ? (
+              <form
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (canSave && !saving) onSave();
+                }}
+                className="flex flex-col gap-5"
+              >
+                <Section titleId={`${titleId}-info`} title="기본 정보" busy={saving}>
+                  <div className="divide-y divide-hairline rounded-xl border border-edge bg-white px-4">
+                    <ModelFormFields
+                      {...formProps}
+                      readOnly={{ active: <ActiveBadge active={model.active} />, registeredAt: model.registeredAt }}
+                    />
                   </div>
-                ) : (
-                  <CurrentReasoning model={model} reasoning={reasoning} />
-                )}
+                </Section>
+                <Section titleId={`${titleId}-reasoning`} title="추론 강도값" busy={saving}>
+                  {formProps.draft.type === 'CHAT' ? (
+                    <div className="divide-y divide-hairline rounded-xl border border-edge bg-white px-4">
+                      <ReasoningFields {...formProps} />
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-edge bg-white p-4">
+                      <Unsupported embedding />
+                    </div>
+                  )}
+                </Section>
+                <NoticeBox items={['변경한 내용은 저장 이후 시작되는 평가 실행부터 적용됩니다.']} />
+              </form>
+            ) : (
+              <div className="flex flex-col gap-5">
+                <Section titleId={`${titleId}-info`} title="기본 정보">
+                  <dl className="divide-y divide-hairline rounded-xl border border-edge bg-white px-4">
+                    <InfoRow label="모델명">{model.name}</InfoRow>
+                    <InfoRow label="공급사">{model.provider}</InfoRow>
+                    <InfoRow label="모델 타입">
+                      <ModelTypeBadge type={model.type} />
+                    </InfoRow>
+                    <InfoRow label="활성화">
+                      <ActiveBadge active={model.active} />
+                    </InfoRow>
+                    <InfoRow label="Context 길이">{formatTokens(model.contextWindow)}</InfoRow>
+                    <InfoRow label="최대 출력 토큰">{formatTokens(model.maxOutputTokens)}</InfoRow>
+                    <InfoRow label="단가">
+                      입력 {formatPrice(model.price.input)}
+                      {model.price.output !== null && <> · 출력 {formatPrice(model.price.output)}</>}
+                      {' (1M 토큰당)'}
+                    </InfoRow>
+                    <InfoRow label="등록일">{model.registeredAt}</InfoRow>
+                  </dl>
+                </Section>
+                <Section titleId={`${titleId}-reasoning`} title="추론 강도값">
+                  <div className="rounded-xl border border-edge bg-white p-4">
+                    {model.reasoning ? (
+                      <CurrentReasoning reasoning={model.reasoning} />
+                    ) : (
+                      <Unsupported embedding={model.type === 'EMBEDDING'} />
+                    )}
+                  </div>
+                </Section>
               </div>
-            </section>
+            )}
           </div>
 
-          {editing && (
-            <div className="flex shrink-0 items-center gap-2 border-t border-divider px-6 py-4">
-              {/* aria-disabled (not disabled) while saving, so keyboard focus is not dropped to <body>. */}
+          <div className="flex shrink-0 items-center gap-2 border-t border-divider px-6 py-4">
+            {/* Keys keep React from turning the 수정 button into 취소 (it would animate between the two). */}
+            {editing ? (
+              <>
+                {/* aria-disabled (not disabled) while saving, so keyboard focus is not dropped to <body>. */}
+                <Button
+                  key="cancel"
+                  variant="cancel"
+                  size="lg"
+                  className="ml-auto min-w-23 rounded-full px-6"
+                  aria-disabled={saving || undefined}
+                  onClick={saving ? undefined : onCancelEdit}
+                >
+                  취소
+                </Button>
+                {/* min-w-28 fits '저장 중' with its spinner, so nothing shifts while saving. */}
+                <Button
+                  key="save"
+                  type="submit"
+                  form={formId}
+                  variant="navy"
+                  size="lg"
+                  className="min-w-28 rounded-full px-6"
+                  disabled={!canSave}
+                  aria-disabled={saving || undefined}
+                >
+                  {saving ? (
+                    <>
+                      <LuLoaderCircle className="size-4 animate-spin" aria-hidden />
+                      저장 중
+                    </>
+                  ) : (
+                    '저장'
+                  )}
+                </Button>
+              </>
+            ) : (
               <Button
-                variant="cancel"
-                size="lg"
-                className="ml-auto min-w-23 rounded-full px-6"
-                aria-disabled={saving || undefined}
-                onClick={saving ? undefined : onCancelEdit}
-              >
-                취소
-              </Button>
-              {/* min-w-28 fits '저장 중' with its spinner, so nothing shifts while saving. */}
-              <Button
+                key="edit"
+                ref={editButtonRef}
                 variant="navy"
                 size="lg"
-                className="min-w-28 rounded-full px-6"
-                disabled={!dirty}
-                aria-disabled={saving || undefined}
-                onClick={saving ? undefined : onSave}
+                className="ml-auto min-w-28 rounded-full px-6"
+                onClick={onStartEdit}
               >
-                {saving ? (
-                  <>
-                    <LuLoaderCircle className="size-4 animate-spin" aria-hidden />
-                    저장 중
-                  </>
-                ) : (
-                  '저장'
-                )}
+                <LuPencil className="size-4" aria-hidden />
+                수정
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>,
@@ -255,30 +297,41 @@ export function AiModelDrawer({
   );
 }
 
+function Section({ titleId, title, busy, children }: { titleId: string; title: string; busy?: boolean; children: ReactNode }) {
+  return (
+    <section aria-labelledby={titleId} aria-busy={busy || undefined}>
+      <h3 id={titleId} className="mb-2 text-sm font-semibold text-ink">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-3 py-2.5 text-sm">
       <dt className="w-28 shrink-0 text-subtle">{label}</dt>
-      <dd className="min-w-0 flex-1 text-ink">{children}</dd>
+      {/* wrap-anywhere: 모델명 is a model ID with no spaces (up to 100 characters), so it may need to break mid-word. */}
+      <dd className="min-w-0 flex-1 wrap-anywhere text-ink">{children}</dd>
     </div>
   );
 }
 
-function CurrentReasoning({ model, reasoning }: { model: AiModel; reasoning: ReasoningSetting }) {
+function CurrentReasoning({ reasoning }: { reasoning: ReasoningSetting }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-ink">{PROVIDERS[model.provider].reasoningLabel}</p>
+        <p className="text-sm font-medium text-ink">추론 강도값</p>
         <p className="text-sm font-semibold text-ink">{reasoning.value}</p>
       </div>
-      <p className="mt-1.5 text-xs leading-relaxed text-subtle">{describeLevel(model.provider, reasoning.value)}</p>
       <dl className="mt-3 space-y-1.5 border-t border-hairline pt-3 text-xs">
         <div className="flex gap-3">
           <dt className="w-20 shrink-0 text-subtle">선택 가능 값</dt>
           <dd className="text-ink">{reasoning.options.join(' · ')}</dd>
         </div>
         <div className="flex items-center gap-3">
-          <dt className="w-20 shrink-0 text-subtle">공급자 기본값</dt>
+          <dt className="w-20 shrink-0 text-subtle">공급사 기본값</dt>
           <dd className="flex items-center gap-1.5 text-ink">
             {reasoning.defaultValue}
             {reasoning.value === reasoning.defaultValue && <Badge variant="gray">기본값 사용 중</Badge>}
@@ -289,21 +342,11 @@ function CurrentReasoning({ model, reasoning }: { model: AiModel; reasoning: Rea
   );
 }
 
-function Unsupported({ model }: { model: AiModel }) {
-  const embedding = model.type === 'EMBEDDING';
+function Unsupported({ embedding }: { embedding: boolean }) {
   return (
-    <div className="flex items-start gap-2 text-sm text-subtle">
-      <TbInfoCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-faint" />
-      <div>
-        <p className="font-medium text-ink">
-          {embedding ? '임베딩 모델은 추론 설정값이 없습니다.' : '이 모델은 추론 강도 설정을 지원하지 않습니다.'}
-        </p>
-        <p className="mt-1 text-xs leading-relaxed">
-          {embedding
-            ? '텍스트를 벡터로 변환하는 모델이라 추론 강도 파라미터를 보내지 않습니다.'
-            : '추론(Reasoning) 기능이 없는 모델이라 공급자 기본 동작으로 호출합니다.'}
-        </p>
-      </div>
-    </div>
+    <p className="flex items-center gap-2 text-sm font-medium text-ink">
+      <TbInfoCircle aria-hidden className="size-4 shrink-0 text-faint" />
+      {embedding ? 'Embedding 모델은 추론 강도값이 없습니다.' : '이 모델은 추론 강도 설정을 지원하지 않습니다.'}
+    </p>
   );
 }

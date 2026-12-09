@@ -1,59 +1,51 @@
-/** 일반 모델(채팅·추론) / 임베딩 모델 */
-export type ModelType = 'GENERAL' | 'EMBEDDING';
+/** Chat(대화·추론) / Embedding */
+export type ModelType = 'CHAT' | 'EMBEDDING';
 
-export type ProviderKey = 'openai' | 'anthropic' | 'google' | 'upstage' | 'naver';
+/** 공급사, chosen from a fixed list (PROVIDERS). */
+export type Provider = 'OpenAI' | 'Anthropic' | 'Google';
 
-/** 모델 공급자. 추론 강도 설정은 공급자마다 부르는 이름이 다르다. */
-export interface Provider {
-  key: ProviderKey;
-  name: string;
-  /** Reasoning-strength parameter as the provider documents it, e.g. "Reasoning Effort". */
-  reasoningLabel: string;
-  /** Provider-specific meaning of a value, when it differs from the generic description. */
-  levelDescriptions?: Partial<Record<string, string>>;
-}
-
-/** 추론 설정값: the reasoning-strength level configured for a model. */
+/** 추론 강도값: the reasoning-strength level configured for a model. */
 export interface ReasoningSetting {
-  /** Allowed values for this specific model, ordered from weakest to strongest. */
+  /** 선택 가능 값: the values the admin entered for this model, in the order they were added. */
   options: string[];
-  /** Value the provider API applies when the parameter is omitted. */
+  /** 공급사 기본값: value the provider API applies when the parameter is omitted. */
   defaultValue: string;
-  /** Value PROBA sends for this model. */
+  /** 추론 강도값: value PROBA sends for this model. */
   value: string;
 }
 
+/** 단가 in USD, the only currency. */
 export interface ModelPrice {
-  currency: 'USD' | 'KRW';
-  /** Price per 1M input tokens. */
+  /** USD per 1M input tokens. */
   input: number;
-  /** Price per 1M output tokens; null for embedding models. */
+  /** USD per 1M output tokens; null for Embedding models. */
   output: number | null;
 }
 
 export interface AiModel {
   id: string;
-  /** 모델명 */
+  /** 모델명: the model ID sent to the provider API (e.g. 'gpt-6.2-sol'). */
   name: string;
-  /** 모델 공급자 */
-  provider: ProviderKey;
-  /** Model id sent to the provider API (not shown on this screen). */
-  modelId: string;
+  /** 공급사 */
+  provider: Provider;
   /** 모델 타입 */
   type: ModelType;
-  /** 활성화 (활성/비활성) */
+  /** 활성화 (활성/비활성); changed only from the 관리 menu. */
   active: boolean;
   /**
-   * 추론 설정값. null when the model has no reasoning-strength parameter
-   * (every embedding model, and general models without reasoning).
+   * 추론 강도값 설정. null when the model has no reasoning-strength parameter
+   * (every Embedding model, and Chat models without reasoning).
    */
   reasoning: ReasoningSetting | null;
-  /** Context 길이: context window in tokens (for embedding models, the maximum input). */
+  /** Context 길이: context window in tokens (for Embedding models, the maximum input). */
   contextWindow: number;
-  /** 최대 출력 토큰; null for embedding models, which return vectors instead of text. */
+  /** 최대 출력 토큰; null for Embedding models, which return vectors instead of text. */
   maxOutputTokens: number | null;
   /** 단가 */
   price: ModelPrice;
   /** 등록일 'YYYY-MM-DD HH:mm' */
   registeredAt: string;
 }
+
+/** What an admin enters when adding or editing a model: everything except the id, 활성화 and 등록일. */
+export type ModelFields = Omit<AiModel, 'id' | 'active' | 'registeredAt'>;

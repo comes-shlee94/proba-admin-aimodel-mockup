@@ -24,7 +24,7 @@ export function useInertOutside(active: boolean, layerRef: RefObject<HTMLElement
 // :disabled (not [disabled]) so inputs disabled through a <fieldset disabled> are skipped too.
 // Only the checked radio of a group is in the tab order.
 const FOCUSABLE =
-  'button:not(:disabled), [href], input:not(:disabled):not([type="radio"]), input[type="radio"]:checked:not(:disabled), [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled), [href], input:not(:disabled):not([type="radio"]), input[type="radio"]:checked:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /** Keeps Tab / Shift+Tab inside `container` (call from its onKeyDown). */
 export function trapTab(event: KeyboardEvent, container: HTMLElement | null) {
