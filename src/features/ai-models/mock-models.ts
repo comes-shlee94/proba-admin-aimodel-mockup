@@ -2,7 +2,8 @@ import type { AiModel } from '../../types/ai-model';
 
 /**
  * 목업 데이터. 모델명(모델 ID), 추론 강도 선택 가능 값/기본값, Context 길이, 최대 출력 토큰, 단가(USD)는
- * 2026-12-04 기준 공급사 공식 문서를 따른다. (OpenAI·Google은 문서 조사 후 교차 검증, Anthropic은 공식 API 레퍼런스.)
+ * 2026-12-04 기준, 이미지 입력 여부(모든 모델)와 임베딩 최대 차원은 2026-12-10 기준 공급사 공식 문서를 따른다.
+ * (OpenAI·Google은 문서 조사 후 교차 검증, Anthropic은 공식 API 레퍼런스.)
  * 등록일·활성 여부·현재 추론 강도값은 목업용 가상 값이다. 한국 모델(NAVER Cloud, Upstage)은 넣지 않는다.
  */
 const OPENAI_GPT62 = ['low', 'medium', 'high', 'xhigh', 'max']; // GPT-6.2: rejects `none`
@@ -21,6 +22,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: GEMINI_4_NEON, defaultValue: 'high', value: 'high' },
     contextWindow: 1_048_576,
     maxOutputTokens: 65_536,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 3, output: 15 },
     registeredAt: '2026-11-19 09:40',
   },
@@ -33,6 +36,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: OPENAI_GPT62, defaultValue: 'medium', value: 'medium' },
     contextWindow: 1_050_000,
     maxOutputTokens: 128_000,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 2, output: 10 },
     registeredAt: '2026-11-18 14:05',
   },
@@ -45,6 +50,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: GEMINI_4_NEON, defaultValue: 'high', value: 'medium' },
     contextWindow: 1_048_576,
     maxOutputTokens: 65_536,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 1.5, output: 7.5 },
     registeredAt: '2026-11-13 16:32',
   },
@@ -57,6 +64,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: ANTHROPIC, defaultValue: 'medium', value: 'high' },
     contextWindow: 1_000_000,
     maxOutputTokens: 128_000,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 4, output: 20 },
     registeredAt: '2026-11-10 10:02',
   },
@@ -69,6 +78,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: ANTHROPIC, defaultValue: 'high', value: 'medium' },
     contextWindow: 1_000_000,
     maxOutputTokens: 128_000,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 2, output: 10 },
     registeredAt: '2026-11-10 10:05',
   },
@@ -81,6 +92,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: ANTHROPIC, defaultValue: 'medium', value: 'low' },
     contextWindow: 1_000_000,
     maxOutputTokens: 128_000,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 0.1, output: 0.5 },
     registeredAt: '2026-11-10 10:07',
   },
@@ -93,6 +106,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: null,
     contextWindow: 8_192,
     maxOutputTokens: null,
+    imageInput: true,
+    embeddingDimensions: 3_072,
     price: { input: 0.2, output: null },
     registeredAt: '2026-11-07 13:20',
   },
@@ -105,6 +120,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: OPENAI_GPT6, defaultValue: 'medium', value: 'low' },
     contextWindow: 1_050_000,
     maxOutputTokens: 128_000,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 0.1, output: 0.5 },
     registeredAt: '2026-11-06 11:45',
   },
@@ -117,6 +134,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: { options: GEMINI_FLASH_LITE, defaultValue: 'minimal', value: 'minimal' },
     contextWindow: 1_048_576,
     maxOutputTokens: 65_536,
+    imageInput: true,
+    embeddingDimensions: null,
     price: { input: 0.3, output: 2.5 },
     registeredAt: '2026-11-05 15:10',
   },
@@ -129,6 +148,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: null,
     contextWindow: 8_192,
     maxOutputTokens: null,
+    imageInput: false,
+    embeddingDimensions: 3_072,
     price: { input: 0.13, output: null },
     registeredAt: '2026-11-03 09:12',
   },
@@ -141,6 +162,8 @@ export const MOCK_MODELS: AiModel[] = [
     reasoning: null,
     contextWindow: 8_192,
     maxOutputTokens: null,
+    imageInput: false,
+    embeddingDimensions: 1_536,
     price: { input: 0.02, output: null },
     registeredAt: '2026-11-03 09:10',
   },

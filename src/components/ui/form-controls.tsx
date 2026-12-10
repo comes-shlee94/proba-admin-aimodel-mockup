@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
 import { cn } from '../../lib/cn';
+import { restoreFocus } from '../../lib/input-modality';
 import { decimalOnly, digitsOnly, groupDigits } from '../../lib/number-input';
 
 /**
@@ -15,7 +16,9 @@ const INPUT_CLASS = cn(
 );
 
 interface FieldLabelProps {
-  htmlFor: string;
+  /** The control this label names. A group of controls (radio buttons) has no single control: give `id` instead and point the group's aria-labelledby at it. */
+  htmlFor?: string;
+  id?: string;
   required?: boolean;
   hint?: ReactNode;
   className?: string;
@@ -23,9 +26,9 @@ interface FieldLabelProps {
 }
 
 /** Same markup as the real app's field label: medium ink text and a cyan asterisk for required fields. */
-export function FieldLabel({ htmlFor, required, hint, className, children }: FieldLabelProps) {
-  return (
-    <label htmlFor={htmlFor} className={cn('block text-sm font-medium text-ink', className)}>
+export function FieldLabel({ htmlFor, id, required, hint, className, children }: FieldLabelProps) {
+  const content = (
+    <>
       {children}
       {required && (
         <span data-slot="field-required" aria-hidden className="relative -top-1 ml-0.5 text-xs text-required">
@@ -33,7 +36,17 @@ export function FieldLabel({ htmlFor, required, hint, className, children }: Fie
         </span>
       )}
       {hint}
+    </>
+  );
+  const classes = cn('block text-sm font-medium text-ink', className);
+  return htmlFor ? (
+    <label htmlFor={htmlFor} id={id} className={classes}>
+      {content}
     </label>
+  ) : (
+    <span id={id} className={classes}>
+      {content}
+    </span>
   );
 }
 
@@ -107,6 +120,106 @@ export function NumericInput({ value, onValueChange, decimal = false, prefix, su
           {suffix}
         </span>
       )}
+    </div>
+  );
+}
+
+export interface RadioOption<T> {
+  value: T;
+  label: string;
+}
+
+interface RadioGroupProps<T> {
+  /** Name shared by the native radios, so arrow keys move between them. Unique per form. */
+  name: string;
+  options: readonly RadioOption<T>[];
+  /** null: nothing chosen yet (no radio is checked). */
+  value: T | null;
+  onValueChange: (value: T) => void;
+  /** id of the FieldLabel (rendered with `id`, not `htmlFor`) that names the group. */
+  labelledBy: string;
+  describedBy?: string;
+  invalid?: boolean;
+  required?: boolean;
+  /** Saving: the radios keep focus but the form ignores changes. */
+  busy?: boolean;
+  /** Focus left the group (moving between its radios does not count). */
+  onBlur?: () => void;
+  className?: string;
+}
+
+/**
+ * One-row radio group drawn like the real app's RadioGroupItem: a 16px circle with an edge border that turns
+ * brand-coloured with a white dot when chosen, a brand focus ring and a red border when invalid. Native radios, so
+ * the arrow keys choose; in forced-colors mode the browser's own radios are shown instead.
+ */
+export function RadioGroup<T>({
+  name,
+  options,
+  value,
+  onValueChange,
+  labelledBy,
+  describedBy,
+  invalid,
+  required,
+  busy,
+  onBlur,
+  className,
+}: RadioGroupProps<T>) {
+  // One tab stop: the chosen radio, or the first while nothing is chosen. The browser's own rule for an unchecked
+  // group breaks once React re-renders the radios while one has focus (it rewrites their name), and Tab would then
+  // stop on every radio.
+  const chosen = options.findIndex((option) => option.value === value);
+  const tabStop = chosen === -1 ? 0 : chosen;
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      aria-disabled={busy || undefined}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
+      }}
+      className={cn('group/radio flex h-9 items-center gap-6 aria-disabled:opacity-60', className)}
+    >
+      {options.map((option, index) => {
+        const checked = index === chosen;
+        return (
+          // mousedown keeps focus where it is: leaving a field can show its message and move the radios between
+          // press and release, and the click would be lost. The chosen radio takes focus once the click is done.
+          <label
+            key={String(option.value)}
+            onMouseDown={(event) => event.preventDefault()}
+            className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink group-aria-disabled/radio:cursor-not-allowed"
+          >
+            <span className="relative flex size-4 shrink-0">
+              <input
+                type="radio"
+                name={name}
+                value={String(index)}
+                checked={checked}
+                tabIndex={index === tabStop ? 0 : -1}
+                onChange={(event) => {
+                  onValueChange(option.value);
+                  if (!busy) restoreFocus(event.currentTarget);
+                }}
+                className={cn(
+                  'size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-edge bg-white transition-colors outline-none',
+                  'checked:border-brand checked:bg-brand focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/50',
+                  'group-aria-invalid/radio:border-alert group-aria-invalid/radio:ring-3 group-aria-invalid/radio:ring-alert/20',
+                  'group-aria-disabled/radio:cursor-not-allowed forced-colors:appearance-auto',
+                )}
+              />
+              {checked && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 m-auto size-2 rounded-full bg-white forced-colors:hidden" />
+              )}
+            </span>
+            {option.label}
+          </label>
+        );
+      })}
     </div>
   );
 }

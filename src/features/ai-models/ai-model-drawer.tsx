@@ -6,7 +6,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { NoticeBox } from '../../components/ui/notice-box';
 import { cn } from '../../lib/cn';
-import { formatPrice, formatTokens } from '../../lib/format';
+import { formatDimensions, formatPrice, formatTokens } from '../../lib/format';
 import { trapTab, useInertOutside } from '../../lib/modal-layer';
 import type { AiModel, ReasoningSetting } from '../../types/ai-model';
 import type { DraftErrors, DraftField, ModelDraft } from './model-draft';
@@ -219,6 +219,13 @@ export function AiModelDrawer({
                     </InfoRow>
                     <InfoRow label="Context 길이">{formatTokens(model.contextWindow)}</InfoRow>
                     <InfoRow label="최대 출력 토큰">{formatTokens(model.maxOutputTokens)}</InfoRow>
+                    {/* In the same order as 수정: 이미지 입력 for every model, then 임베딩 최대 차원 for Embedding. */}
+                    <InfoRow label="이미지 입력">{model.imageInput ? '포함' : '미포함'}</InfoRow>
+                    {model.type === 'EMBEDDING' && (
+                      <InfoRow label="임베딩 최대 차원">
+                        {model.embeddingDimensions === null ? '-' : formatDimensions(model.embeddingDimensions)}
+                      </InfoRow>
+                    )}
                     <InfoRow label="단가">
                       입력 {formatPrice(model.price.input)}
                       {model.price.output !== null && <> · 출력 {formatPrice(model.price.output)}</>}

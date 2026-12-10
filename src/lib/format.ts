@@ -8,6 +8,11 @@ export function formatTokens(count: number | null): string {
   return count === null ? '-' : `${count.toLocaleString('en-US')} 토큰`;
 }
 
+/** 3072 → '3,072 차원' (임베딩 최대 차원) */
+export function formatDimensions(count: number): string {
+  return `${count.toLocaleString('en-US')} 차원`;
+}
+
 /** Local date and time as 'YYYY-MM-DD HH:mm' (the 등록일 format). */
 export function formatDateTime(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');

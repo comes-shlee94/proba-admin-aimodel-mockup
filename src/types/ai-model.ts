@@ -41,6 +41,10 @@ export interface AiModel {
   contextWindow: number;
   /** 최대 출력 토큰; null for Embedding models, which return vectors instead of text. */
   maxOutputTokens: number | null;
+  /** 이미지 입력: whether the model accepts images in its input (every 모델 타입). */
+  imageInput: boolean;
+  /** 임베딩 최대 차원: size of the largest vector the model returns (Embedding only); null for Chat models. */
+  embeddingDimensions: number | null;
   /** 단가 */
   price: ModelPrice;
   /** 등록일 'YYYY-MM-DD HH:mm' */

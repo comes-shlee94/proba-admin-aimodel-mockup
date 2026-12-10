@@ -1,7 +1,15 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { LuX } from 'react-icons/lu';
 import { Button } from '../../components/ui/button';
-import { FieldError, FieldLabel, NumericInput, SelectInput, TextInput } from '../../components/ui/form-controls';
+import {
+  FieldError,
+  FieldLabel,
+  NumericInput,
+  RadioGroup,
+  SelectInput,
+  TextInput,
+  type RadioOption,
+} from '../../components/ui/form-controls';
 import { cn } from '../../lib/cn';
 import type { ModelType, Provider } from '../../types/ai-model';
 import {
@@ -33,7 +41,9 @@ export interface ModelFormProps {
 
 interface FieldProps {
   layout: FormLayout;
-  htmlFor: string;
+  /** The control the label names; a group of controls (radio buttons) gives `labelId` instead. */
+  htmlFor?: string;
+  labelId?: string;
   label: ReactNode;
   hint?: ReactNode;
   required?: boolean;
@@ -42,12 +52,18 @@ interface FieldProps {
   children: ReactNode;
 }
 
-function Field({ layout, htmlFor, label, hint, required, error, errorId, children }: FieldProps) {
+function Field({ layout, htmlFor, labelId, label, hint, required, error, errorId, children }: FieldProps) {
   const message = error && errorId ? <FieldError id={errorId}>{error}</FieldError> : null;
   if (layout === 'rows') {
     return (
       <div className="flex items-start gap-3 py-2">
-        <FieldLabel htmlFor={htmlFor} required={required} hint={hint} className="w-28 shrink-0 py-2 leading-5 font-normal text-subtle">
+        <FieldLabel
+          htmlFor={htmlFor}
+          id={labelId}
+          required={required}
+          hint={hint}
+          className="w-28 shrink-0 py-2 leading-5 font-normal text-subtle"
+        >
           {label}
         </FieldLabel>
         <div className="min-w-0 flex-1">
@@ -59,7 +75,7 @@ function Field({ layout, htmlFor, label, hint, required, error, errorId, childre
   }
   return (
     <div className="min-w-0">
-      <FieldLabel htmlFor={htmlFor} required={required} hint={hint} className="mb-1.5">
+      <FieldLabel htmlFor={htmlFor} id={labelId} required={required} hint={hint} className="mb-1.5">
         {label}
       </FieldLabel>
       {children}
@@ -97,7 +113,12 @@ interface ModelFormFieldsProps extends ModelFormProps {
   readOnly?: { active: ReactNode; registeredAt: string };
 }
 
-/** 기본 정보: 모델명, 공급사, 모델 타입, Context 길이, 최대 출력 토큰, 단가. */
+const IMAGE_INPUT_OPTIONS: readonly RadioOption<boolean>[] = [
+  { value: true, label: '포함' },
+  { value: false, label: '미포함' },
+];
+
+/** 기본 정보: 모델명, 공급사, 모델 타입, Context 길이, 최대 출력 토큰, 이미지 입력, 임베딩 최대 차원 (Embedding only), 단가. */
 export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch, readOnly }: ModelFormFieldsProps) {
   const { base, id, errorId, wire } = useFieldIds(errors, onTouch);
   const chat = draft.type === 'CHAT';
@@ -199,6 +220,57 @@ export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch
     </Field>
   );
 
+  // 이미지 입력: every 모델 타입. In the modal it shares a row with 임베딩 최대 차원 (Embedding); there its radios are
+  // centred on the 36px number field next to them, and on their own (Chat) they sit right under their label.
+  const imageInputLabelId = `${id('imageInput')}-label`;
+  const imageInput = (
+    <Field
+      layout={layout}
+      labelId={imageInputLabelId}
+      label="이미지 입력"
+      required
+      error={errors.imageInput}
+      errorId={errorId('imageInput')}
+    >
+      <RadioGroup
+        name={id('imageInput')}
+        options={IMAGE_INPUT_OPTIONS}
+        value={draft.imageInput}
+        onValueChange={(value) => update({ imageInput: value })}
+        labelledBy={imageInputLabelId}
+        describedBy={errors.imageInput ? errorId('imageInput') : undefined}
+        invalid={Boolean(errors.imageInput)}
+        required
+        busy={busy}
+        onBlur={() => onTouch('imageInput')}
+        // The drawer keeps the 36px group so it lines up with the label column.
+        className={layout === 'stacked' && chat ? 'h-auto' : undefined}
+      />
+    </Field>
+  );
+
+  // 임베딩 최대 차원: Embedding only.
+  const embeddingDimensions = chat ? null : (
+    <Field
+      layout={layout}
+      htmlFor={id('embeddingDimensions')}
+      label="임베딩 최대 차원"
+      required
+      error={errors.embeddingDimensions}
+      errorId={errorId('embeddingDimensions')}
+    >
+      <NumericInput
+        {...wire('embeddingDimensions')}
+        aria-required
+        maxLength={9}
+        suffix="차원"
+        readOnly={busy}
+        value={draft.embeddingDimensions}
+        onValueChange={(value) => update({ embeddingDimensions: value })}
+      />
+    </Field>
+  );
+
   const priceErrorId = `${base}-price-error`;
   const price = (
     <Field
@@ -258,12 +330,15 @@ export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch
         {readOnly && <ReadOnlyRow label="활성화">{readOnly.active}</ReadOnlyRow>}
         {contextWindow}
         {maxOutputTokens}
+        {imageInput}
+        {embeddingDimensions}
         {price}
         {readOnly && <ReadOnlyRow label="등록일">{readOnly.registeredAt}</ReadOnlyRow>}
       </>
     );
   }
   // Model IDs can be long ('text-embedding-3-large'): 모델명 gets the full width.
+  // Row 4: 이미지 입력 in the left column and, for Embedding, 임베딩 최대 차원 in the right one; 단가 starts the next row.
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-4">
       <div className="col-span-2">{name}</div>
@@ -271,6 +346,8 @@ export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch
       {type}
       {contextWindow}
       {maxOutputTokens}
+      {imageInput}
+      {embeddingDimensions}
       <div className="col-span-2">{price}</div>
     </div>
   );

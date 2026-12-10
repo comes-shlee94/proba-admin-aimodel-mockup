@@ -13,6 +13,10 @@ export interface ModelDraft {
   contextWindow: string;
   /** Chat only. */
   maxOutputTokens: string;
+  /** 이미지 입력 (every 모델 타입): 포함 = true, 미포함 = false; null until chosen. */
+  imageInput: boolean | null;
+  /** 임베딩 최대 차원 (Embedding only). */
+  embeddingDimensions: string;
   /** USD, like every price. */
   priceInput: string;
   /** Chat only. */
@@ -39,6 +43,8 @@ export const EMPTY_DRAFT: ModelDraft = {
   type: 'CHAT',
   contextWindow: '',
   maxOutputTokens: '',
+  imageInput: null,
+  embeddingDimensions: '',
   priceInput: '',
   priceOutput: '',
   reasoningOptions: [],
@@ -54,6 +60,8 @@ export function draftFromModel(model: AiModel): ModelDraft {
     type: model.type,
     contextWindow: String(model.contextWindow),
     maxOutputTokens: model.maxOutputTokens === null ? '' : String(model.maxOutputTokens),
+    imageInput: model.imageInput,
+    embeddingDimensions: model.embeddingDimensions === null ? '' : String(model.embeddingDimensions),
     priceInput: String(model.price.input),
     priceOutput: model.price.output === null ? '' : String(model.price.output),
     reasoningOptions: model.reasoning?.options ?? [],
@@ -72,7 +80,9 @@ const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 /**
  * 모델명 is the model ID sent to the provider API: no spaces, and unique (compared with sameText). Fields that
- * only Chat models have are checked for Chat only. `selfId` is the model being edited, so it does not collide with itself.
+ * only one 모델 타입 has are checked for that type only (Chat: 최대 출력 토큰, 출력 단가, 추론 강도값;
+ * Embedding: 임베딩 최대 차원); 이미지 입력 is required for both. `selfId` is the model being edited, so it does
+ * not collide with itself.
  */
 export function validateDraft(draft: ModelDraft, models: readonly AiModel[], selfId?: string): DraftErrors {
   const errors: DraftErrors = {};
@@ -86,12 +96,15 @@ export function validateDraft(draft: ModelDraft, models: readonly AiModel[], sel
 
   if (!draft.provider) errors.provider = CHOOSE;
 
-  const checkTokens = (field: 'contextWindow' | 'maxOutputTokens') => {
+  const checkCount = (field: 'contextWindow' | 'maxOutputTokens' | 'embeddingDimensions') => {
     if (!draft[field]) errors[field] = REQUIRED;
     else if (Number(draft[field]) < 1) errors[field] = '1 이상 입력해주세요.';
   };
-  checkTokens('contextWindow');
-  if (chat) checkTokens('maxOutputTokens');
+  checkCount('contextWindow');
+  if (chat) checkCount('maxOutputTokens');
+  else checkCount('embeddingDimensions');
+
+  if (draft.imageInput === null) errors.imageInput = CHOOSE;
 
   const checkPrice = (field: 'priceInput' | 'priceOutput') => {
     if (!draft[field]) errors[field] = REQUIRED;
@@ -110,9 +123,10 @@ export function validateDraft(draft: ModelDraft, models: readonly AiModel[], sel
   return errors;
 }
 
-/** Model fields from a valid draft. Embedding models drop the Chat-only values. */
+/** Model fields from a valid draft. Each type drops the values only the other one has. */
 export function fieldsFromDraft(draft: ModelDraft): ModelFields {
   if (draft.provider === '') throw new Error('fieldsFromDraft: 공급사 is not chosen; validate the draft first.');
+  if (draft.imageInput === null) throw new Error('fieldsFromDraft: 이미지 입력 is not chosen; validate the draft first.');
   const chat = draft.type === 'CHAT';
   return {
     name: draft.name.trim(),
@@ -124,6 +138,8 @@ export function fieldsFromDraft(draft: ModelDraft): ModelFields {
         : null,
     contextWindow: Number(draft.contextWindow),
     maxOutputTokens: chat ? Number(draft.maxOutputTokens) : null,
+    imageInput: draft.imageInput,
+    embeddingDimensions: chat ? null : Number(draft.embeddingDimensions),
     price: { input: Number(draft.priceInput), output: chat ? Number(draft.priceOutput) : null },
   };
 }
@@ -138,6 +154,8 @@ function comparable(draft: ModelDraft) {
     draft.type,
     number(draft.contextWindow),
     chat ? number(draft.maxOutputTokens) : '',
+    draft.imageInput,
+    chat ? '' : number(draft.embeddingDimensions),
     number(draft.priceInput),
     chat ? number(draft.priceOutput) : '',
     chat ? draft.reasoningOptions : [],
