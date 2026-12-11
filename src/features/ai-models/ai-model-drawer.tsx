@@ -10,8 +10,18 @@ import { formatDimensions, formatPrice, formatTokens } from '../../lib/format';
 import { trapTab, useInertOutside } from '../../lib/modal-layer';
 import type { AiModel, ReasoningSetting } from '../../types/ai-model';
 import type { DraftErrors, DraftField, ModelDraft } from './model-draft';
-import { ModelFormFields, ReasoningFields } from './model-form';
+import { ModelFormFields, ReasoningFields, RequestOptionsFields } from './model-form';
 import { ActiveBadge, ModelTypeBadge } from './model-badges';
+import {
+  FACTOR_LABEL,
+  SWITCH_OPTIONS,
+  THINKING_LABEL,
+  factorText,
+  optionApplies,
+  switchText,
+  thinkingText,
+  type RequestOptionKey,
+} from './request-options';
 
 interface AiModelDrawerProps {
   model: AiModel;
@@ -37,7 +47,7 @@ interface AiModelDrawerProps {
 }
 
 /**
- * AI 모델 상세 조회 + 수정 (기본 정보와 추론 강도값), laid out like the 테스트케이스 상세 drawer:
+ * AI 모델 상세 조회 + 수정 (기본 정보, 추론 강도값, API 요청 옵션), laid out like the 테스트케이스 상세 drawer:
  * full-height 600px sheet sliding in from the right over a dimmed backdrop; clicking the backdrop closes it.
  */
 export function AiModelDrawer({
@@ -203,6 +213,13 @@ export function AiModelDrawer({
                     </div>
                   )}
                 </Section>
+                {formProps.draft.type === 'CHAT' && (
+                  <Section titleId={`${titleId}-request-options`} title="API 요청 옵션" busy={saving}>
+                    <div className="rounded-xl border border-edge bg-white px-4">
+                      <RequestOptionsFields {...formProps} />
+                    </div>
+                  </Section>
+                )}
                 <NoticeBox items={['변경한 내용은 저장 이후 시작되는 평가 실행부터 적용됩니다.']} />
               </form>
             ) : (
@@ -243,6 +260,11 @@ export function AiModelDrawer({
                     )}
                   </div>
                 </Section>
+                {model.type === 'CHAT' && (
+                  <Section titleId={`${titleId}-request-options`} title="API 요청 옵션">
+                    <RequestOptionsView model={model} />
+                  </Section>
+                )}
               </div>
             )}
           </div>
@@ -345,6 +367,32 @@ function CurrentReasoning({ reasoning }: { reasoning: ReasoningSetting }) {
           </dd>
         </div>
       </dl>
+    </div>
+  );
+}
+
+/** API 요청 옵션 of a Chat model: the options of its 공급사, label on the left and value on the right (as in 수정). */
+function RequestOptionsView({ model }: { model: AiModel }) {
+  const options = model.requestOptions;
+  const applies = (key: RequestOptionKey) => optionApplies(key, model.type, model.provider);
+  return (
+    <dl className="divide-y divide-hairline rounded-xl border border-edge bg-white px-4">
+      {applies('thinking') && <OptionInfoRow label={THINKING_LABEL}>{thinkingText(options.thinking)}</OptionInfoRow>}
+      {applies('outputTokenFactor') && <OptionInfoRow label={FACTOR_LABEL}>{factorText(options.outputTokenFactor)}배</OptionInfoRow>}
+      {SWITCH_OPTIONS.filter((option) => applies(option.key)).map((option) => (
+        <OptionInfoRow key={option.key} label={option.label}>
+          {switchText(options[option.key])}
+        </OptionInfoRow>
+      ))}
+    </dl>
+  );
+}
+
+function OptionInfoRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
+      <dt className="text-subtle">{label}</dt>
+      <dd className="text-ink">{children}</dd>
     </div>
   );
 }

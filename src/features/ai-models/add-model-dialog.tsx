@@ -7,7 +7,7 @@ import { restoreFocus } from '../../lib/input-modality';
 import { trapTab, useInertOutside } from '../../lib/modal-layer';
 import type { AiModel, ModelFields } from '../../types/ai-model';
 import { EMPTY_DRAFT, draftsEqual, fieldsFromDraft, validateDraft, visibleErrors, type DraftField } from './model-draft';
-import { ModelFormFields, ReasoningFields } from './model-form';
+import { ModelFormFields, ReasoningFields, RequestOptionsFields } from './model-form';
 
 interface AddModelDialogProps {
   open: boolean;
@@ -112,12 +112,20 @@ function AddModelDialogContent({ models, onAdd, onClose }: Omit<AddModelDialogPr
         >
           <ModelFormFields {...formProps} />
           {draft.type === 'CHAT' && (
-            <section aria-labelledby={`${formId}-reasoning`} className="border-t border-divider pt-4">
-              <h3 id={`${formId}-reasoning`} className="mb-3 text-sm font-semibold text-ink">
-                추론 강도값
-              </h3>
-              <ReasoningFields {...formProps} />
-            </section>
+            <>
+              <section aria-labelledby={`${formId}-reasoning`} className="border-t border-divider pt-4">
+                <h3 id={`${formId}-reasoning`} className="mb-3 text-sm font-semibold text-ink">
+                  추론 강도값
+                </h3>
+                <ReasoningFields {...formProps} />
+              </section>
+              <section aria-labelledby={`${formId}-request-options`} className="border-t border-divider pt-4">
+                <h3 id={`${formId}-request-options`} className="mb-3 text-sm font-semibold text-ink">
+                  API 요청 옵션
+                </h3>
+                <RequestOptionsFields {...formProps} />
+              </section>
+            </>
           )}
         </form>
         {/* mousedown keeps focus where it is: leaving a field can show its message and, the panel being

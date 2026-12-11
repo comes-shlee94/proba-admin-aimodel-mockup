@@ -7,11 +7,12 @@ import {
   NumericInput,
   RadioGroup,
   SelectInput,
+  Switch,
   TextInput,
   type RadioOption,
 } from '../../components/ui/form-controls';
 import { cn } from '../../lib/cn';
-import type { ModelType, Provider } from '../../types/ai-model';
+import type { ModelType, Provider, ThinkingMode } from '../../types/ai-model';
 import {
   commitOptionInput,
   parseOptionInput,
@@ -22,6 +23,16 @@ import {
 } from './model-draft';
 import { MODEL_TYPE_LABEL, MODEL_TYPES } from './model-types';
 import { PROVIDERS } from './providers';
+import {
+  FACTOR_DESCRIPTION,
+  FACTOR_LABEL,
+  SWITCH_OPTIONS,
+  THINKING_CHOICES,
+  THINKING_DESCRIPTION,
+  THINKING_LABEL,
+  optionApplies,
+  type RequestOptionKey,
+} from './request-options';
 
 /** 'stacked': labels above the controls (모델 추가 dialog). 'rows': a label column like the drawer's 기본 정보. */
 export type FormLayout = 'stacked' | 'rows';
@@ -113,6 +124,9 @@ interface ModelFormFieldsProps extends ModelFormProps {
   readOnly?: { active: ReactNode; registeredAt: string };
 }
 
+/** price_in / price_out numeric(12,6). */
+const PRICE_INTEGER_DIGITS = 6;
+
 const IMAGE_INPUT_OPTIONS: readonly RadioOption<boolean>[] = [
   { value: true, label: '포함' },
   { value: false, label: '미포함' },
@@ -150,7 +164,11 @@ export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch
         aria-required
         aria-disabled={busy || undefined}
         value={draft.provider}
-        onChange={(event) => update({ provider: event.target.value as Provider })}
+        onChange={(event) => {
+          update({ provider: event.target.value as Provider });
+          // 모델명 is unique per 공급사: a filled-in 모델명 may now be a duplicate, so show its error right away.
+          if (draft.name.trim()) onTouch('name');
+        }}
       >
         <option value="" disabled>
           선택해주세요.
@@ -289,16 +307,18 @@ export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch
       errorId={priceErrorId}
     >
       {/* The group name carries the units, which the inputs' own names (입력 단가, 출력 단가) leave out.
-          In the modal the two halves line up with the two-column grid above (gap-x-3). */}
+          In the modal the two halves line up with the two-column grid above (gap-x-3).
+          Prices fit price_in / price_out numeric(12,6): at most 6 whole digits (and 4 decimals here). */}
       <div role="group" aria-label="단가 (USD, 1M 토큰당)" className={cn('flex', layout === 'stacked' ? 'gap-3' : 'gap-2')}>
         <NumericInput
           {...wire('priceInput', priceErrorId)}
           aria-label="입력 단가"
           aria-required
           decimal
+          maxIntegerDigits={PRICE_INTEGER_DIGITS}
           prefix="입력"
           suffix="USD"
-          maxLength={12}
+          maxLength={11}
           readOnly={busy}
           value={draft.priceInput}
           onValueChange={(value) => update({ priceInput: value })}
@@ -308,9 +328,10 @@ export function ModelFormFields({ draft, errors, layout, busy, onChange, onTouch
           aria-label="출력 단가"
           aria-required={chat || undefined}
           decimal
+          maxIntegerDigits={PRICE_INTEGER_DIGITS}
           prefix="출력"
           suffix={chat ? 'USD' : undefined}
-          maxLength={12}
+          maxLength={11}
           disabled={!chat}
           placeholder={chat ? undefined : '-'}
           readOnly={busy}
@@ -567,4 +588,154 @@ export function ReasoningFields({ draft, errors, layout, busy, showAllErrors, on
       </div>
     </div>
   );
+}
+
+interface OptionRowProps {
+  layout: FormLayout;
+  htmlFor: string;
+  label: string;
+  required?: boolean;
+  description: string;
+  descriptionId: string;
+  error?: string;
+  errorId?: string;
+  /** Switch rows: a press keeps focus where it is (see Switch); the label then toggles the switch. */
+  keepFocusOnPress?: boolean;
+  children: ReactNode;
+}
+
+/** One API 요청 옵션, laid out like the real app's ToggleRow: label and description on the left, the control on the right. */
+function OptionRow({ layout, htmlFor, label, required, description, descriptionId, error, errorId, keepFocusOnPress, children }: OptionRowProps) {
+  return (
+    <div
+      className="flex items-start justify-between gap-4 py-3"
+      onMouseDown={keepFocusOnPress ? (event) => event.preventDefault() : undefined}
+    >
+      <div className="min-w-0">
+        <FieldLabel
+          htmlFor={htmlFor}
+          required={required}
+          className={cn(layout === 'rows' && 'font-normal text-subtle', keepFocusOnPress && 'cursor-pointer')}
+        >
+          {label}
+        </FieldLabel>
+        <p id={descriptionId} className="mt-0.5 text-xs text-faint">
+          {description}
+        </p>
+      </div>
+      {/* Top-aligned, so a message under the control grows the row downward without moving the label; the control
+          is centred on the 38px label + description block. */}
+      <div className="w-40 shrink-0">
+        <div className="grid min-h-[38px] items-center">{children}</div>
+        {error && errorId && <FieldError id={errorId}>{error}</FieldError>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * API 요청 옵션 (Chat models): only the options of the chosen 공급사 — Anthropic: Thinking 방식, 출력 토큰 배수;
+ * OpenAI: four switches; Google: service_tier 보내기. The others are not shown and are saved as their defaults.
+ */
+export function RequestOptionsFields({ draft, errors, layout, busy, onChange, onTouch }: ModelFormProps) {
+  const { id, errorId } = useFieldIds(errors, onTouch);
+  const applies = (key: RequestOptionKey) => optionApplies(key, draft.type, draft.provider);
+  const update = (patch: Partial<ModelDraft>) => {
+    if (!busy) onChange({ ...draft, ...patch });
+  };
+  const descriptionId = (key: RequestOptionKey) => `${id(key)}-description`;
+
+  if (!draft.provider) {
+    return <p className="text-xs text-subtle">공급사를 고르면 공급사별 요청 옵션이 나옵니다.</p>;
+  }
+
+  const factorError = errors.outputTokenFactor;
+  const rows: ReactNode[] = [];
+  if (applies('thinking')) {
+    rows.push(
+      <OptionRow
+        key="thinking"
+        layout={layout}
+        htmlFor={id('thinking')}
+        label={THINKING_LABEL}
+        description={THINKING_DESCRIPTION}
+        descriptionId={descriptionId('thinking')}
+      >
+        <SelectInput
+          id={id('thinking')}
+          aria-describedby={descriptionId('thinking')}
+          aria-disabled={busy || undefined}
+          value={draft.thinking || 'none'}
+          onChange={(event) => {
+            const value = event.target.value as ThinkingMode | 'none';
+            update({ thinking: value === 'none' ? '' : value });
+          }}
+          onBlur={() => onTouch('thinking')}
+        >
+          {THINKING_CHOICES.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+        </SelectInput>
+      </OptionRow>,
+    );
+  }
+  if (applies('outputTokenFactor')) {
+    rows.push(
+      <OptionRow
+        key="outputTokenFactor"
+        layout={layout}
+        htmlFor={id('outputTokenFactor')}
+        label={FACTOR_LABEL}
+        required
+        description={FACTOR_DESCRIPTION}
+        descriptionId={descriptionId('outputTokenFactor')}
+        error={factorError}
+        errorId={errorId('outputTokenFactor')}
+      >
+        {/* output_token_factor numeric(4,2): 2 whole digits and 2 decimals, so at most 99.99. */}
+        <NumericInput
+          id={id('outputTokenFactor')}
+          aria-required
+          aria-invalid={factorError ? true : undefined}
+          aria-describedby={factorError ? `${descriptionId('outputTokenFactor')} ${errorId('outputTokenFactor')}` : descriptionId('outputTokenFactor')}
+          decimal
+          fractionDigits={2}
+          maxIntegerDigits={2}
+          maxLength={5}
+          suffix="배"
+          readOnly={busy}
+          value={draft.outputTokenFactor}
+          onValueChange={(value) => update({ outputTokenFactor: value })}
+          onBlur={() => onTouch('outputTokenFactor')}
+        />
+      </OptionRow>,
+    );
+  }
+  for (const option of SWITCH_OPTIONS) {
+    if (!applies(option.key)) continue;
+    rows.push(
+      <OptionRow
+        key={option.key}
+        layout={layout}
+        htmlFor={id(option.key)}
+        label={option.label}
+        description={option.description}
+        descriptionId={descriptionId(option.key)}
+        keepFocusOnPress
+      >
+        <div className="flex justify-end">
+          <Switch
+            id={id(option.key)}
+            aria-describedby={descriptionId(option.key)}
+            busy={busy}
+            checked={draft[option.key]}
+            onCheckedChange={(checked) => update({ [option.key]: checked })}
+          />
+        </div>
+      </OptionRow>,
+    );
+  }
+  return <div className={cn('divide-y divide-hairline', layout === 'stacked' && '-my-3')}>{rows}</div>;
 }

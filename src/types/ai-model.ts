@@ -14,6 +14,28 @@ export interface ReasoningSetting {
   value: string;
 }
 
+/** thinking (Anthropic): how the request asks the model to think. */
+export type ThinkingMode = 'adaptive' | 'disabled';
+
+/**
+ * API 요청 옵션: switches for what PROBA sends with a request. Chat models only, and each option applies to certain
+ * 공급사 (see request-options.ts); options that do not apply keep their defaults.
+ */
+export interface RequestOptions {
+  /** thinking (Anthropic); null = the parameter is not sent. */
+  thinking: ThinkingMode | null;
+  /** output_token_factor (Anthropic): multiplies the output cap (Korean text and thinking tokens), 0.01–99.99. */
+  outputTokenFactor: number;
+  /** strip_schema_lengths (OpenAI): send JSON schemas without minLength / maxLength. */
+  stripSchemaLengths: boolean;
+  /** explicit_cache_mode (OpenAI) */
+  explicitCacheMode: boolean;
+  /** send_prompt_cache_key (OpenAI) */
+  sendPromptCacheKey: boolean;
+  /** send_service_tier (OpenAI, Google) */
+  sendServiceTier: boolean;
+}
+
 /** 단가 in USD, the only currency. */
 export interface ModelPrice {
   /** USD per 1M input tokens. */
@@ -47,6 +69,8 @@ export interface AiModel {
   embeddingDimensions: number | null;
   /** 단가 */
   price: ModelPrice;
+  /** API 요청 옵션 */
+  requestOptions: RequestOptions;
   /** 등록일 'YYYY-MM-DD HH:mm' */
   registeredAt: string;
 }

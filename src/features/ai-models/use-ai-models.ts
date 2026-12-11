@@ -17,7 +17,7 @@ export function useAiModels(initial: AiModel[]) {
     setModels((list) => list.map((m) => (m.id === id ? { ...m, active } : m)));
   }, []);
 
-  /** 수정: 기본 정보 and 추론 강도값 (활성화 and 등록일 stay as they are). */
+  /** 수정: 기본 정보, 추론 강도값 and API 요청 옵션 (활성화 and 등록일 stay as they are). */
   const updateModel = useCallback(async (id: string, fields: ModelFields) => {
     await wait(MOCK_LATENCY_MS);
     setModels((list) => list.map((m) => (m.id === id ? { ...m, ...fields } : m)));

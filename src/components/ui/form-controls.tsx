@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode 
 import { LuChevronDown } from 'react-icons/lu';
 import { cn } from '../../lib/cn';
 import { restoreFocus } from '../../lib/input-modality';
-import { decimalOnly, digitsOnly, groupDigits } from '../../lib/number-input';
+import { decimalOnly, digitsOnly, groupDigits, integerDigits } from '../../lib/number-input';
 
 /**
  * Field classes of the real app's Input/Textarea: edge border, brand border on focus, red border and
@@ -68,13 +68,29 @@ interface NumericInputProps extends Omit<ComponentProps<'input'>, 'value' | 'onC
   value: string;
   onValueChange: (value: string) => void;
   decimal?: boolean;
+  /** Decimal places a decimal field keeps (default 4). */
+  fractionDigits?: number;
+  /** Most digits before the decimal point; a change that would go over it is ignored. */
+  maxIntegerDigits?: number;
   /** Short text inside the field, e.g. '입력' or '토큰'. Give the input an aria-label when it carries meaning. */
   prefix?: string;
   suffix?: string;
 }
 
 /** Number field: keeps only digits (or one decimal point) and shows thousands separators unless it is being edited. */
-export function NumericInput({ value, onValueChange, decimal = false, prefix, suffix, className, onFocus, onBlur, ...props }: NumericInputProps) {
+export function NumericInput({
+  value,
+  onValueChange,
+  decimal = false,
+  fractionDigits,
+  maxIntegerDigits,
+  prefix,
+  suffix,
+  className,
+  onFocus,
+  onBlur,
+  ...props
+}: NumericInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   // Dropping the separators on focus rewrites the value, which collapses the selection: Tab would no longer
@@ -111,8 +127,20 @@ export function NumericInput({ value, onValueChange, decimal = false, prefix, su
           setEditing(false);
           onBlur?.(event);
         }}
-        onChange={(event) => onValueChange(decimal ? decimalOnly(event.target.value) : digitsOnly(event.target.value))}
-        className={cn(INPUT_CLASS, 'text-right', prefix && 'pl-10', suffix && 'pr-11', className)}
+        onChange={(event) => {
+          const next = decimal ? decimalOnly(event.target.value, fractionDigits) : digitsOnly(event.target.value);
+          // Too many whole digits (more than the column holds): keep the value as it was. React puts the old text
+          // back right after this handler, which moves the caret to the end; a microtask runs after that but before
+          // the next keystroke, and puts the caret back where it was before this one.
+          if (maxIntegerDigits !== undefined && integerDigits(next) > maxIntegerDigits) {
+            const field = event.currentTarget;
+            const caret = Math.max(0, (field.selectionStart ?? 0) - (field.value.length - value.length));
+            queueMicrotask(() => field.setSelectionRange(caret, caret));
+            return;
+          }
+          onValueChange(next);
+        }}
+        className={cn(INPUT_CLASS, 'text-right', prefix && 'pl-10', suffix && (suffix.length > 1 ? 'pr-11' : 'pr-9'), className)}
         {...props}
       />
       {suffix && (
@@ -221,6 +249,55 @@ export function RadioGroup<T>({
         );
       })}
     </div>
+  );
+}
+
+interface SwitchProps {
+  id?: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  'aria-describedby'?: string;
+  /** Saving: the switch keeps focus but ignores clicks. */
+  busy?: boolean;
+}
+
+/**
+ * On/off switch drawn like the real app's Switch (size default): a 40×20 track, brand when on and line grey when
+ * off, with a 16px white thumb. Named by a <label for={id}>, like the real app's ToggleRow (label left, switch
+ * right); clicking the label toggles it. In forced-colors mode the track is outlined and the thumb drawn in text
+ * colour, so its position still shows the state.
+ */
+export function Switch({ id, checked, onCheckedChange, busy, ...aria }: SwitchProps) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-disabled={busy || undefined}
+      data-slot="switch"
+      // Like the radios: a press keeps focus where it is (leaving a field can show its message and move the switch
+      // mid-click); the switch takes focus once the click is done.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => {
+        if (busy) return;
+        onCheckedChange(!checked);
+        restoreFocus(event.currentTarget);
+      }}
+      className={cn(
+        // forced-color-adjust-none keeps these colours in forced-colors mode, where the focus outline comes from the
+        // global :focus-visible rule in index.css (so the brand ring is turned off there).
+        'group/switch relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-line transition-all outline-hidden',
+        'not-forced-colors:focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/50 aria-checked:bg-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
+        'forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:aria-checked:bg-[Highlight] forced-colors:focus-visible:ring-0',
+      )}
+      {...aria}
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-px left-px block size-4 rounded-full bg-white transition-[left] group-aria-checked/switch:left-[calc(100%-17px)] forced-colors:bg-[CanvasText] forced-colors:group-aria-checked/switch:bg-[HighlightText]"
+      />
+    </button>
   );
 }
 

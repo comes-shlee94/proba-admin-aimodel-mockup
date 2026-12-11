@@ -1,4 +1,5 @@
-import type { AiModel, ModelFields, ModelType, Provider } from '../../types/ai-model';
+import type { AiModel, ModelFields, ModelType, Provider, RequestOptions, ThinkingMode } from '../../types/ai-model';
+import { DEFAULT_REQUEST_OPTIONS, factorText, optionApplies, type RequestOptionKey } from './request-options';
 
 /**
  * Form state shared by 모델 추가 and the drawer's 수정. Numbers stay strings while they are typed;
@@ -32,6 +33,14 @@ export interface ModelDraft {
   reasoningDefault: string;
   /** 추론 강도값; '' until chosen. */
   reasoningValue: string;
+  /** API 요청 옵션 (each only where optionApplies). thinking: '' = not sent. */
+  thinking: ThinkingMode | '';
+  /** 출력 토큰 배수, typed (up to 2 decimals). */
+  outputTokenFactor: string;
+  stripSchemaLengths: boolean;
+  explicitCacheMode: boolean;
+  sendPromptCacheKey: boolean;
+  sendServiceTier: boolean;
 }
 
 export type DraftField = keyof ModelDraft;
@@ -51,7 +60,19 @@ export const EMPTY_DRAFT: ModelDraft = {
   optionInput: '',
   reasoningDefault: '',
   reasoningValue: '',
+  ...draftOptions(DEFAULT_REQUEST_OPTIONS),
 };
+
+function draftOptions(options: RequestOptions) {
+  return {
+    thinking: options.thinking ?? '',
+    outputTokenFactor: factorText(options.outputTokenFactor),
+    stripSchemaLengths: options.stripSchemaLengths,
+    explicitCacheMode: options.explicitCacheMode,
+    sendPromptCacheKey: options.sendPromptCacheKey,
+    sendServiceTier: options.sendServiceTier,
+  } satisfies Partial<ModelDraft>;
+}
 
 export function draftFromModel(model: AiModel): ModelDraft {
   return {
@@ -68,6 +89,7 @@ export function draftFromModel(model: AiModel): ModelDraft {
     optionInput: '',
     reasoningDefault: model.reasoning?.defaultValue ?? '',
     reasoningValue: model.reasoning?.value ?? '',
+    ...draftOptions(model.requestOptions),
   };
 }
 
@@ -75,14 +97,12 @@ const REQUIRED = '필수 입력 항목입니다.';
 const CHOOSE = '선택해주세요.';
 const PENDING_OPTION = '추가하지 않은 값이 있습니다. Enter나 값 추가로 추가하거나 지워주세요.';
 
-/** Same 모델명 for the duplicate check: case and surrounding spaces do not count ('gpt-6.2-sol' = ' GPT-6.2-SOL'). */
-const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /**
- * 모델명 is the model ID sent to the provider API: no spaces, and unique (compared with sameText). Fields that
- * only one 모델 타입 has are checked for that type only (Chat: 최대 출력 토큰, 출력 단가, 추론 강도값;
- * Embedding: 임베딩 최대 차원); 이미지 입력 is required for both. `selfId` is the model being edited, so it does
- * not collide with itself.
+ * 모델명 is the model ID sent to the provider API: no spaces, and unique within its 공급사, like the table's unique
+ * key (provider, model_name): the same name (case counts) may exist under another 공급사. Fields that only one
+ * 모델 타입 has are checked for that type only (Chat: 최대 출력 토큰, 출력 단가, 추론 강도값; Embedding: 임베딩 최대
+ * 차원); 이미지 입력 is required for both; API 요청 옵션 only where they apply. `selfId` is the model being edited, so
+ * it does not collide with itself.
  */
 export function validateDraft(draft: ModelDraft, models: readonly AiModel[], selfId?: string): DraftErrors {
   const errors: DraftErrors = {};
@@ -92,7 +112,9 @@ export function validateDraft(draft: ModelDraft, models: readonly AiModel[], sel
   const name = draft.name.trim();
   if (!name) errors.name = REQUIRED;
   else if (/\s/.test(name)) errors.name = '공백 없이 입력해주세요.';
-  else if (others.some((model) => sameText(model.name, name))) errors.name = '이미 등록된 모델명입니다.';
+  else if (draft.provider && others.some((model) => model.provider === draft.provider && model.name === name)) {
+    errors.name = '같은 공급사에 이미 등록된 모델명입니다.';
+  }
 
   if (!draft.provider) errors.provider = CHOOSE;
 
@@ -120,10 +142,36 @@ export function validateDraft(draft: ModelDraft, models: readonly AiModel[], sel
     if (!draft.reasoningOptions.includes(draft.reasoningDefault)) errors.reasoningDefault = CHOOSE;
     if (!draft.reasoningOptions.includes(draft.reasoningValue)) errors.reasoningValue = CHOOSE;
   }
+
+  // 출력 토큰 배수: up to 99.99 (2 whole digits and 2 decimals, enforced while typing), at least 0.01.
+  if (applies(draft, 'outputTokenFactor')) {
+    const factor = draft.outputTokenFactor;
+    if (!factor) errors.outputTokenFactor = REQUIRED;
+    else if (Number.isNaN(Number(factor))) errors.outputTokenFactor = '숫자를 입력해주세요.';
+    else if (Number(factor) < 0.01) errors.outputTokenFactor = '0.01 이상 입력해주세요.';
+  }
   return errors;
 }
 
-/** Model fields from a valid draft. Each type drops the values only the other one has. */
+const applies = (draft: ModelDraft, key: RequestOptionKey) => optionApplies(key, draft.type, draft.provider);
+
+/** API 요청 옵션 to save: the draft's value where the option applies, the default everywhere else. */
+function requestOptionsFromDraft(draft: ModelDraft): RequestOptions {
+  const pick = <K extends RequestOptionKey>(key: K, value: RequestOptions[K]) => (applies(draft, key) ? value : DEFAULT_REQUEST_OPTIONS[key]);
+  return {
+    thinking: pick('thinking', draft.thinking === '' ? null : draft.thinking),
+    outputTokenFactor: pick('outputTokenFactor', Number(draft.outputTokenFactor)),
+    stripSchemaLengths: pick('stripSchemaLengths', draft.stripSchemaLengths),
+    explicitCacheMode: pick('explicitCacheMode', draft.explicitCacheMode),
+    sendPromptCacheKey: pick('sendPromptCacheKey', draft.sendPromptCacheKey),
+    sendServiceTier: pick('sendServiceTier', draft.sendServiceTier),
+  };
+}
+
+/**
+ * Model fields from a valid draft. Each type drops the values only the other one has, and API 요청 옵션 that do not
+ * apply to the type or 공급사 are saved as their defaults.
+ */
 export function fieldsFromDraft(draft: ModelDraft): ModelFields {
   if (draft.provider === '') throw new Error('fieldsFromDraft: 공급사 is not chosen; validate the draft first.');
   if (draft.imageInput === null) throw new Error('fieldsFromDraft: 이미지 입력 is not chosen; validate the draft first.');
@@ -141,13 +189,15 @@ export function fieldsFromDraft(draft: ModelDraft): ModelFields {
     imageInput: draft.imageInput,
     embeddingDimensions: chat ? null : Number(draft.embeddingDimensions),
     price: { input: Number(draft.priceInput), output: chat ? Number(draft.priceOutput) : null },
+    requestOptions: requestOptionsFromDraft(draft),
   };
 }
 
-/** What a draft would save: values that do not apply to the chosen type are left out. */
+/** What a draft would save: values that do not apply to the chosen type (or 공급사) are left out. */
 function comparable(draft: ModelDraft) {
   const chat = draft.type === 'CHAT';
   const number = (value: string) => (value === '' ? '' : String(Number(value)));
+  const options = requestOptionsFromDraft(draft);
   return JSON.stringify([
     draft.name.trim(),
     draft.provider,
@@ -162,6 +212,13 @@ function comparable(draft: ModelDraft) {
     chat ? draft.optionInput.trim() : '',
     chat ? draft.reasoningDefault : '',
     chat ? draft.reasoningValue : '',
+    // API 요청 옵션: the saved values; the typed 배수 compares as a number ('1.2' = '1.20').
+    applies(draft, 'outputTokenFactor') ? number(draft.outputTokenFactor) : options.outputTokenFactor,
+    options.thinking,
+    options.stripSchemaLengths,
+    options.explicitCacheMode,
+    options.sendPromptCacheKey,
+    options.sendServiceTier,
   ]);
 }
 
@@ -169,7 +226,10 @@ export function draftsEqual(a: ModelDraft, b: ModelDraft): boolean {
   return comparable(a) === comparable(b);
 }
 
-const MAX_OPTION_LENGTH = 30;
+/** Each value fits default_effort varchar(20), since any value can become the 공급사 기본값. */
+const MAX_OPTION_LENGTH = 20;
+/** All values, joined with commas, fit efforts varchar(100). */
+const MAX_OPTIONS_TOTAL = 100;
 
 /**
  * Reads what the admin typed into the 선택 가능 값 field: one value, or several separated by commas
@@ -187,6 +247,9 @@ export function parseOptionInput(text: string, existing: readonly string[]): { v
     // The particle follows the Korean word 값, so it is right for any value ('none' 값은, 'low' 값은).
     if (seen.includes(value.toLowerCase())) return { values: [], error: `'${value}' 값은 이미 추가되어 있습니다.` };
     seen.push(value.toLowerCase());
+  }
+  if ([...existing, ...values].join(',').length > MAX_OPTIONS_TOTAL) {
+    return { values: [], error: `선택 가능 값은 쉼표를 포함해 모두 ${MAX_OPTIONS_TOTAL}자 이내로 입력해주세요.` };
   }
   return { values };
 }

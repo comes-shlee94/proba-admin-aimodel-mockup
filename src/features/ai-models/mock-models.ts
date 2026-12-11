@@ -1,11 +1,15 @@
-import type { AiModel } from '../../types/ai-model';
+import type { AiModel, RequestOptions } from '../../types/ai-model';
+import { DEFAULT_REQUEST_OPTIONS } from './request-options';
 
 /**
  * 목업 데이터. 모델명(모델 ID), 추론 강도 선택 가능 값/기본값, Context 길이, 최대 출력 토큰, 단가(USD)는
  * 2026-12-04 기준, 이미지 입력 여부(모든 모델)와 임베딩 최대 차원은 2026-12-10 기준 공급사 공식 문서를 따른다.
  * (OpenAI·Google은 문서 조사 후 교차 검증, Anthropic은 공식 API 레퍼런스.)
- * 등록일·활성 여부·현재 추론 강도값은 목업용 가상 값이다. 한국 모델(NAVER Cloud, Upstage)은 넣지 않는다.
+ * 등록일·활성 여부·현재 추론 강도값·API 요청 옵션은 목업용 가상 값이다. 한국 모델(NAVER Cloud, Upstage)은 넣지 않는다.
  */
+/** API 요청 옵션: the defaults plus what a model changes (only options that apply to its 공급사). */
+const options = (changed: Partial<RequestOptions> = {}): RequestOptions => ({ ...DEFAULT_REQUEST_OPTIONS, ...changed });
+
 const OPENAI_GPT62 = ['low', 'medium', 'high', 'xhigh', 'max']; // GPT-6.2: rejects `none`
 const OPENAI_GPT6 = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
 const ANTHROPIC = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -25,6 +29,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 3, output: 15 },
+    requestOptions: options(),
     registeredAt: '2026-11-19 09:40',
   },
   {
@@ -39,6 +44,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 2, output: 10 },
+    requestOptions: options({ sendPromptCacheKey: true }),
     registeredAt: '2026-11-18 14:05',
   },
   {
@@ -53,6 +59,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 1.5, output: 7.5 },
+    requestOptions: options(),
     registeredAt: '2026-11-13 16:32',
   },
   {
@@ -67,6 +74,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 4, output: 20 },
+    requestOptions: options({ outputTokenFactor: 1.2 }),
     registeredAt: '2026-11-10 10:02',
   },
   {
@@ -81,6 +89,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 2, output: 10 },
+    requestOptions: options({ outputTokenFactor: 1.2 }),
     registeredAt: '2026-11-10 10:05',
   },
   {
@@ -95,6 +104,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 0.1, output: 0.5 },
+    requestOptions: options({ thinking: 'disabled' }),
     registeredAt: '2026-11-10 10:07',
   },
   {
@@ -109,6 +119,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: 3_072,
     price: { input: 0.2, output: null },
+    requestOptions: options(),
     registeredAt: '2026-11-07 13:20',
   },
   {
@@ -123,6 +134,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 0.1, output: 0.5 },
+    requestOptions: options({ sendPromptCacheKey: true, sendServiceTier: true }),
     registeredAt: '2026-11-06 11:45',
   },
   {
@@ -137,6 +149,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: true,
     embeddingDimensions: null,
     price: { input: 0.3, output: 2.5 },
+    requestOptions: options({ sendServiceTier: true }),
     registeredAt: '2026-11-05 15:10',
   },
   {
@@ -151,6 +164,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: false,
     embeddingDimensions: 3_072,
     price: { input: 0.13, output: null },
+    requestOptions: options(),
     registeredAt: '2026-11-03 09:12',
   },
   {
@@ -165,6 +179,7 @@ export const MOCK_MODELS: AiModel[] = [
     imageInput: false,
     embeddingDimensions: 1_536,
     price: { input: 0.02, output: null },
+    requestOptions: options(),
     registeredAt: '2026-11-03 09:10',
   },
 ];
